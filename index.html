@@ -8,26 +8,58 @@
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="config.js"></script>
   <style>
-    body { font-family: sans-serif; display: flex; align-items: center;
-           justify-content: center; min-height: 100vh; background: #f5f7fa; margin: 0; }
-    .card { background: #fff; border-radius: 12px; padding: 32px; text-align: center;
-            box-shadow: 0 2px 16px rgba(0,0,0,0.1); max-width: 320px; width: 90%; }
-    .spinner { width: 40px; height: 40px; border: 4px solid #e0e0e0;
-               border-top-color: #007bff; border-radius: 50%;
-               animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
-    @keyframes spin { to { transform: rotate(360deg); } }
+    body { font-family: sans-serif; margin: 0; background: #f2f2f7; color: #333; }
+    .status { margin: 14px 16px 0; font-size: 0.9rem; color: #555; text-align: center; }
+    .error-card { display: none; margin: 40px auto 0; background: #fff; border-radius: 12px; padding: 28px 24px;
+                  text-align: center; box-shadow: 0 2px 16px rgba(0,0,0,0.1); max-width: 320px; width: 86%; }
+    /* 読み込み中のアプリの形の骨組み（スケルトン表示。Issue #366）。中身の無い灰色の形だけ */
+    .sk { position: relative; overflow: hidden; background: #e3e3e8; border-radius: 8px; }
+    .sk::after { content: ""; position: absolute; inset: 0;
+                 background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+                 transform: translateX(-100%); animation: sk-shine 1.4s ease-in-out infinite; }
+    @keyframes sk-shine { to { transform: translateX(100%); } }
+    @media (prefers-reduced-motion: reduce) { .sk::after { animation: none; display: none; } }
+    .sk-header { padding: 18px 16px 10px; }
+    .sk-title { width: 62%; height: 22px; }
+    .sk-line { height: 12px; margin-top: 10px; }
+    .sk-card { background: #fff; border-radius: 14px; margin: 12px 16px; padding: 16px; }
+    .sk-ring { width: 72px; height: 72px; border-radius: 50%; float: left; margin-right: 14px; }
+    .sk-card::after { content: ""; display: block; clear: both; }
+    .sk-nav { position: fixed; left: 0; right: 0; bottom: 0; height: 64px; background: #fff;
+              border-top: 1px solid #e5e5ea; display: flex; justify-content: space-around; align-items: center;
+              padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .sk-nav .sk { width: 28px; height: 28px; border-radius: 50%; }
   </style>
 </head>
 <body>
-  <div class="card" id="content">
-    <div class="spinner" id="spinner"></div>
-    <p id="msg">認証中...</p>
+  <div id="skeleton" aria-hidden="true">
+    <div class="sk-header">
+      <div class="sk sk-title"></div>
+      <div class="sk sk-line" style="width: 44%"></div>
+    </div>
+    <div class="sk-card">
+      <div class="sk sk-ring"></div>
+      <div class="sk sk-line" style="width: 50%; margin-top: 6px"></div>
+      <div class="sk sk-line" style="width: 70%"></div>
+      <div class="sk sk-line" style="width: 36%"></div>
+    </div>
+    <div class="sk-card">
+      <div class="sk sk-line" style="width: 40%; margin-top: 0"></div>
+      <div class="sk sk-line"></div>
+      <div class="sk sk-line"></div>
+      <div class="sk sk-line" style="width: 80%"></div>
+    </div>
+    <div class="sk-nav"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   </div>
+  <p class="status" id="msg" role="status" aria-live="polite">LINEで確認しています…</p>
+  <div class="error-card" id="error-card"><p id="error-msg"></p></div>
 
   <script>
   function showError(msg) {
-    document.getElementById('spinner').style.display = 'none';
-    document.getElementById('msg').textContent = msg;
+    document.getElementById('skeleton').hidden = true;
+    document.getElementById('msg').hidden = true;
+    document.getElementById('error-card').style.display = 'block';
+    document.getElementById('error-msg').textContent = msg;
   }
 
   window.onload = async function() {
@@ -51,7 +83,7 @@
       // ログイン済み（LINE アプリ内 / LIFF URL 経由の外部ブラウザ、どちらも共通）。
       // なりすまし対策: liff.getProfile().userId のような生の値はサーバーに渡さず、
       // LINEが署名したIDトークンを渡してサーバー側で検証させる（Issue #53）。
-      document.getElementById('msg').textContent = 'データを読み込み中...';
+      document.getElementById('msg').textContent = 'データを読み込んでいます…';
       var idToken = liff.getIDToken();
       window.location.href = GAS_URL + '?idToken=' + encodeURIComponent(idToken);
 
